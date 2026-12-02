@@ -434,10 +434,12 @@ SWIFT_CLASS("_TtC11ViafouraSDK24VFAwaitingModerationView")
 - (nullable instancetype)initWithCoder:(NSCoder * _Nonnull)aDecoder SWIFT_UNAVAILABLE;
 @end
 
+@class UIColor;
 SWIFT_CLASS("_TtC11ViafouraSDK8VFButton")
 @interface VFButton : UIButton
 - (nonnull instancetype)initWithFrame:(CGRect)frame SWIFT_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder * _Nonnull)aDecoder SWIFT_UNAVAILABLE;
+@property (nonatomic, strong) UIColor * _Nullable backgroundColor;
 @property (nonatomic, getter=isEnabled) BOOL enabled;
 @end
 
@@ -729,7 +731,6 @@ SWIFT_CLASS("_TtC11ViafouraSDK19VFRatingsPromptView")
 - (nullable instancetype)initWithCoder:(NSCoder * _Nonnull)coder SWIFT_UNAVAILABLE;
 @end
 
-@class UIColor;
 SWIFT_CLASS("_TtC11ViafouraSDK20VFRatingsSummaryView")
 @interface VFRatingsSummaryView : UIView
 @property (nonatomic, strong) UIColor * _Nullable backgroundColor;
@@ -1295,10 +1296,12 @@ SWIFT_CLASS("_TtC11ViafouraSDK24VFAwaitingModerationView")
 - (nullable instancetype)initWithCoder:(NSCoder * _Nonnull)aDecoder SWIFT_UNAVAILABLE;
 @end
 
+@class UIColor;
 SWIFT_CLASS("_TtC11ViafouraSDK8VFButton")
 @interface VFButton : UIButton
 - (nonnull instancetype)initWithFrame:(CGRect)frame SWIFT_UNAVAILABLE;
 - (nullable instancetype)initWithCoder:(NSCoder * _Nonnull)aDecoder SWIFT_UNAVAILABLE;
+@property (nonatomic, strong) UIColor * _Nullable backgroundColor;
 @property (nonatomic, getter=isEnabled) BOOL enabled;
 @end
 
@@ -1590,7 +1593,6 @@ SWIFT_CLASS("_TtC11ViafouraSDK19VFRatingsPromptView")
 - (nullable instancetype)initWithCoder:(NSCoder * _Nonnull)coder SWIFT_UNAVAILABLE;
 @end
 
-@class UIColor;
 SWIFT_CLASS("_TtC11ViafouraSDK20VFRatingsSummaryView")
 @interface VFRatingsSummaryView : UIView
 @property (nonatomic, strong) UIColor * _Nullable backgroundColor;
