@@ -25,7 +25,7 @@ import _StringProcessing
 import _SwiftConcurrencyShims
 @available(iOS 13.0, *)
 @_Concurrency.MainActor @preconcurrency public struct VFLiveQuestionsComposerView : SwiftUI.UIViewControllerRepresentable {
-  @_Concurrency.MainActor @preconcurrency public init(newQuestionActionType: ViafouraSDK.VFNewQuestionActionType, containerId: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata, settings: ViafouraSDK.VFSettings, sectionUUID: Foundation.UUID? = nil, theme: ViafouraSDK.VFTheme? = nil, onLogin: (() -> Swift.Void)? = nil, onAction: ViafouraSDK.VFActionsCallbacks? = nil, onDismiss: (() -> Swift.Void)? = nil)
+  @_Concurrency.MainActor @preconcurrency public init(newQuestionActionType: ViafouraSDK.VFNewQuestionActionType, containerId: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata, settings: ViafouraSDK.VFSettings, sectionUUID: Foundation.UUID? = nil, theme: ViafouraSDK.VFTheme? = nil, onLogin: (() -> Swift.Void)? = nil, onAction: ViafouraSDK.VFActionsCallbacks? = nil, onDismiss: (() -> Swift.Void)? = nil, onCustomizeView: ((ViafouraSDK.VFTheme, ViafouraSDK.VFCustomizableView) -> Swift.Void)? = nil)
   @_Concurrency.MainActor @preconcurrency public func makeCoordinator() -> ViafouraSDK.VFViewCoordinator
   @_Concurrency.MainActor @preconcurrency public func makeUIViewController(context: ViafouraSDK.VFLiveQuestionsComposerView.Context) -> UIKit.UINavigationController
   @_Concurrency.MainActor @preconcurrency public func updateUIViewController(_ navigationController: UIKit.UINavigationController, context: ViafouraSDK.VFLiveQuestionsComposerView.Context)
@@ -1454,6 +1454,7 @@ public struct VFArticleMetadata : Swift.Sendable {
   public static func notifications() -> any ViafouraSDK.VFNotificationsService
   public static func users() -> any ViafouraSDK.VFUsersService
   public static func comments() -> any ViafouraSDK.VFLiveCommentsService
+  public static func questions() -> any ViafouraSDK.VFLiveQuestionsService
   @objc deinit
 }
 extension ViafouraSDK.VFLiveCommentsServiceImplementation {
@@ -2054,6 +2055,7 @@ public enum VFCustomizableView {
   case reportChosenButton(button: ViafouraSDK.VFButton)
   case reportThanksLabel(label: ViafouraSDK.VFLabel)
   case reportThanksButton(button: ViafouraSDK.VFButton)
+  case reportCloseImage(image: ViafouraSDK.VFImageView)
   case trendingVerticalBackgroundView(view: UIKit.UIView)
   case trendingVerticalTitleLabel(label: ViafouraSDK.VFLabel)
   case trendingVerticalFullImage(image: ViafouraSDK.VFImageView)
@@ -2116,6 +2118,9 @@ public enum VFCustomizableView {
   case liveQuestionCellAnswerLabel(label: ViafouraSDK.VFLabel)
   case liveQuestionCellAnswerIcon(image: UIKit.UIImageView)
   case liveQuestionCellAnswerBackground(view: UIKit.UIView)
+  case liveQuestionCellPendingReviewIcon(image: UIKit.UIImageView)
+  case liveQuestionCellPendingReviewLabel(label: ViafouraSDK.VFLabel)
+  case liveQuestionCellReplyingToIcon(image: UIKit.UIImageView)
   case liveQuestionsHostCellNameLabel(label: ViafouraSDK.VFLabel)
   case liveQuestionsHostCellBadgeLabel(label: ViafouraSDK.VFLabel)
   case liveQuestionsHostCellBadgePillView(view: UIKit.UIView)
@@ -2125,12 +2130,19 @@ public enum VFCustomizableView {
   case liveQuestionComposerUserImage(image: UIKit.UIImageView)
   case liveQuestionComposerHintLabel(label: ViafouraSDK.VFLabel)
   case liveQuestionComposerPillView(view: UIKit.UIView)
+  case liveQuestionComposerTextInput(textView: ViafouraSDK.VFTextView)
   case liveQuestionTitleLabel(label: ViafouraSDK.VFLabel)
   case liveQuestionPoweredByView(view: ViafouraSDK.VFPoweredByViafouraView)
   case liveQuestionBackgroundView(view: UIKit.UIView)
   case liveQuestionStatusChipView(view: UIKit.UIView)
   case liveQuestionStatusDotView(view: UIKit.UIView)
   case liveQuestionStatusLabel(label: ViafouraSDK.VFLabel)
+  case liveQuestionLoginButton(button: UIKit.UIButton)
+  case liveQuestionFilterButton(button: UIKit.UIButton, isSelected: Swift.Bool)
+  case liveQuestionFilterSeparator(view: UIKit.UIView)
+  case liveQuestionEmptyStateTitleLabel(label: ViafouraSDK.VFLabel)
+  case liveQuestionEmptyStateTextLabel(label: ViafouraSDK.VFLabel)
+  case liveQuestionEmptyStateIcon(image: UIKit.UIImageView)
   case conversationStarterBackgroundView(view: UIKit.UIView)
   case conversationStarterHeaderLabel(label: ViafouraSDK.VFLabel)
   case conversationStarterTitleLabel(label: ViafouraSDK.VFLabel)
@@ -3163,6 +3175,258 @@ extension ViafouraSDK.VFDeleteCommentError {
 extension ViafouraSDK.VFLiveChatViewController : UIKit.UITextViewDelegate {
   @_Concurrency.MainActor @preconcurrency @objc dynamic public func textViewDidChange(_ textView: UIKit.UITextView)
 }
+public enum LiveQuestionsAction : Swift.String, Swift.Decodable, Swift.Sendable {
+  case like
+  case flag
+  case dislike
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public enum LiveQuestionsState : Swift.String, Swift.Decodable, Swift.Sendable {
+  case deleted
+  case visible
+  case spam
+  case disabled
+  case hidden
+  case awaiting_moderation
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public enum LiveQuestionsContentType : Swift.String, Swift.Decodable, Swift.Sendable {
+  case question
+  case answer
+  case reply
+  case announcement
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct LiveQuestionsMetadata : Swift.Decodable, Swift.Sendable {
+  public let author_host_section_uuid: Swift.String?
+  public let origin_title: Swift.String?
+  public let origin_summary: Swift.String?
+  public let origin_url: Swift.String?
+  public let origin_image_url: Swift.String?
+  public let origin_image_alt: Swift.String?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsContentResponse : Swift.Decodable, Swift.Sendable {
+  public let section_uuid: Foundation.UUID?
+  public let content_container_uuid: Foundation.UUID
+  public let thread_uuid: Foundation.UUID
+  public let parent_uuid: Foundation.UUID
+  public let parent_actor_uuid: Foundation.UUID?
+  public let content_uuid: Foundation.UUID
+  public let actor_uuid: Foundation.UUID
+  public var content: Swift.String {
+    get
+  }
+  public let time: Swift.Int64
+  public let date_created: Swift.Int64
+  public var date_last_answered: Swift.Int64? {
+    get
+  }
+  public let content_type: ViafouraSDK.LiveQuestionsContentType
+  public let origin: Swift.String?
+  public var actions: [ViafouraSDK.LiveQuestionsAction] {
+    get
+  }
+  public var state: ViafouraSDK.LiveQuestionsState {
+    get
+  }
+  public var simplified_state: ViafouraSDK.LiveQuestionsState? {
+    get
+  }
+  public var state_reasons: [Swift.String] {
+    get
+  }
+  public var total_likes: Swift.Int64 {
+    get
+  }
+  public var total_dislikes: Swift.Int64 {
+    get
+  }
+  public var is_edited: Swift.Bool {
+    get
+  }
+  public var is_pinned: Swift.Bool {
+    get
+  }
+  public var is_picked: Swift.Bool {
+    get
+  }
+  public let is_actor_ghostbanned: Swift.Bool
+  public var total_replies: Swift.Int64 {
+    get
+  }
+  public var total_direct_replies: Swift.Int64 {
+    get
+  }
+  public var total_inactive_active_flags: Swift.Int64? {
+    get
+  }
+  public var total_flags: Swift.Int64 {
+    get
+  }
+  public let total_banned_replies: Swift.Int64
+  public let metadata: ViafouraSDK.LiveQuestionsMetadata?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsHostBadge : Swift.Decodable, Swift.Sendable {
+  public let badge_text: Swift.String?
+  public let badge_color: Swift.String?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsHostAvatar : Swift.Decodable, Swift.Sendable {
+  public let avatar_uuid: Swift.String?
+  public let image_url: Swift.String?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsHost : Swift.Decodable, Swift.Sendable {
+  public let user_uuid: Swift.String
+  public let date_created: Swift.Int64?
+  public let date_modified: Swift.Int64?
+  public let display_name: Swift.String?
+  public let badge: ViafouraSDK.LiveQuestionsHostBadge?
+  public let avatar: ViafouraSDK.LiveQuestionsHostAvatar?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsContainerSettings : Swift.Decodable, Swift.Sendable {
+  public let initial_activation_time: Swift.Int64?
+  public let activation_time: Swift.Int64?
+  public let expiry_time: Swift.Int64?
+  public let duration: Swift.Int?
+  public let is_content_premoderation_enabled: Swift.Bool?
+  public let is_replying_enabled: Swift.Bool?
+  public let content_editing_duration: Swift.Int?
+  public let is_toplevel_removal_enabled: Swift.Bool?
+  public let is_reply_removal_enabled: Swift.Bool?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsContainerResponse : Swift.Decodable, Swift.Sendable {
+  public let container_id: Swift.String?
+  public let content_container_uuid: Foundation.UUID?
+  public let actor_uuid: Foundation.UUID?
+  public let title: Swift.String
+  public let total_visible_content: Swift.Int?
+  public let total_remaining_moderation: Swift.Int?
+  public let settings: ViafouraSDK.LiveQuestionsContainerSettings
+  public let hosts: [ViafouraSDK.LiveQuestionsHost]?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsContainerUsingIdResponse : Swift.Decodable, Swift.Sendable {
+  public let content_container_uuid: Foundation.UUID
+  public let container: ViafouraSDK.LiveQuestionsContainerResponse
+  public let contents: [ViafouraSDK.LiveQuestionsContentResponse]
+  public let more_available: Swift.Bool
+  public let hosts: [ViafouraSDK.LiveQuestionsHost]?
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsCreateContainerResponse : Swift.Decodable, Swift.Sendable {
+  public let content_container_uuid: Foundation.UUID
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsModerationListResponse : Swift.Decodable, Swift.Sendable {
+  public let container: ViafouraSDK.LiveQuestionsContainerResponse
+  public let contents: [ViafouraSDK.LiveQuestionsContentResponse]
+  public let more_available: Swift.Bool
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsContentListResponse : Swift.Decodable, Swift.Sendable {
+  public let more_available: Swift.Bool
+  public let contents: [ViafouraSDK.LiveQuestionsContentResponse]
+  public init(from decoder: any Swift.Decoder) throws
+}
+public struct LiveQuestionsCreateContainerRequest : Swift.Encodable, Swift.Sendable {
+  public let container_id: Swift.String
+  public let title: Swift.String
+  public let settings: ViafouraSDK.LiveQuestionsCreateContainerSettings
+  public init(container_id: Swift.String, title: Swift.String, settings: ViafouraSDK.LiveQuestionsCreateContainerSettings)
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+public struct LiveQuestionsCreateContainerSettings : Swift.Encodable, Swift.Sendable {
+  public let initial_activation_time: Swift.Int64?
+  public let activation_time: Swift.Int64?
+  public let duration: Swift.Int?
+  public let is_content_premoderation_enabled: Swift.Bool?
+  public let is_replying_enabled: Swift.Bool?
+  public let hosts: Swift.String?
+  public init(initial_activation_time: Swift.Int64? = nil, activation_time: Swift.Int64? = nil, duration: Swift.Int? = nil, is_content_premoderation_enabled: Swift.Bool? = nil, is_replying_enabled: Swift.Bool? = nil, hosts: Swift.String? = nil)
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+public struct LiveQuestionsUpdateContainerRequest : Swift.Encodable, Swift.Sendable {
+  public let title: Swift.String
+  public let settings: ViafouraSDK.LiveQuestionsUpdateContainerSettings
+  public init(title: Swift.String, settings: ViafouraSDK.LiveQuestionsUpdateContainerSettings)
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+public struct LiveQuestionsUpdateContainerSettings : Swift.Encodable, Swift.Sendable {
+  public let is_replying_enabled: Swift.Bool?
+  public let is_content_premoderation_enabled: Swift.Bool?
+  public let duration: Swift.Int?
+  public init(is_replying_enabled: Swift.Bool? = nil, is_content_premoderation_enabled: Swift.Bool? = nil, duration: Swift.Int? = nil)
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+public struct LiveQuestionsUpdateContainerSettingsRequest : Swift.Encodable, Swift.Sendable {
+  public let expiry_time: Swift.Int64?
+  public let hosts: Swift.String?
+  public var activation_time: Swift.Int64?
+  public init(expiry_time: Swift.Int64? = nil, hosts: Swift.String? = nil, activation_time: Swift.Int64? = nil)
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+public enum LiveQuestionsHostAvatarUpdate : Swift.Sendable {
+  case unchanged
+  case removed
+  case set(avatarUUID: Swift.String)
+}
+public struct LiveQuestionsUserProfileResponse : Swift.Decodable, Swift.Sendable {
+  public let content_created: Swift.Int?
+  public let likes_received: Swift.Int?
+  public init(from decoder: any Swift.Decoder) throws
+}
+@_Concurrency.MainActor public protocol VFLiveQuestionsService : Swift.Sendable {
+  @_Concurrency.MainActor func containerUsingId(sectionUUID: Foundation.UUID, containerId: Swift.String, limit: Swift.Int, replyLimit: Swift.Int, sortedBy: Swift.String, filteredBy: Swift.String?) async -> Swift.Result<ViafouraSDK.LiveQuestionsContainerUsingIdResponse, ViafouraSDK.VFLiveQuestionsContainerError>
+  @_Concurrency.MainActor func containerUsingUUID(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID) async -> Swift.Result<ViafouraSDK.LiveQuestionsContainerResponse, ViafouraSDK.VFLiveQuestionsContainerError>
+  @_Concurrency.MainActor func createContainer(sectionUUID: Foundation.UUID, request: ViafouraSDK.LiveQuestionsCreateContainerRequest) async -> Swift.Result<ViafouraSDK.LiveQuestionsCreateContainerResponse, ViafouraSDK.VFLiveQuestionsCreateContainerError>
+  @_Concurrency.MainActor func moderationList(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, limit: Swift.Int, startingFrom: Swift.String?) async -> Swift.Result<ViafouraSDK.LiveQuestionsModerationListResponse, ViafouraSDK.VFLiveQuestionsModerationListError>
+  @_Concurrency.MainActor func contents(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, limit: Swift.Int, replyLimit: Swift.Int?, sortedBy: Swift.String?, startingFrom: Swift.String?, filteredBy: Swift.String?) async -> Swift.Result<ViafouraSDK.LiveQuestionsContentListResponse, ViafouraSDK.VFLiveQuestionsContentsError>
+  @_Concurrency.MainActor func replies(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID, limit: Swift.Int, startingFrom: Swift.String?, sortedBy: Swift.String?) async -> Swift.Result<ViafouraSDK.LiveQuestionsContentListResponse, ViafouraSDK.VFLiveQuestionsRepliesError>
+  @_Concurrency.MainActor func content(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<ViafouraSDK.LiveQuestionsContentResponse, ViafouraSDK.VFLiveQuestionsContentError>
+  @_Concurrency.MainActor func userProfile(sectionUUID: Foundation.UUID, userUUID: Foundation.UUID) async -> Swift.Result<ViafouraSDK.LiveQuestionsUserProfileResponse, ViafouraSDK.VFLiveQuestionsUserProfileError>
+  @_Concurrency.MainActor func recentQuestionsByUser(sectionUUID: Foundation.UUID, userUUID: Foundation.UUID, limit: Swift.Int) async -> Swift.Result<ViafouraSDK.LiveQuestionsContentListResponse, ViafouraSDK.VFLiveQuestionsRecentQuestionsError>
+  @_Concurrency.MainActor func recentQuestionsByUser(sectionUUID: Foundation.UUID, userUUID: Foundation.UUID, limit: Swift.Int, startingFrom: Swift.String?) async -> Swift.Result<ViafouraSDK.LiveQuestionsContentListResponse, ViafouraSDK.VFLiveQuestionsRecentQuestionsError>
+  @_Concurrency.MainActor func createQuestion(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, content: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata) async -> Swift.Result<Foundation.UUID, ViafouraSDK.VFLiveQuestionsCreateContentError>
+  @_Concurrency.MainActor func createReply(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, parentContentUUID: Foundation.UUID, content: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata) async -> Swift.Result<Foundation.UUID, ViafouraSDK.VFLiveQuestionsCreateContentError>
+  @_Concurrency.MainActor func createAnswer(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, parentContentUUID: Foundation.UUID, content: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata) async -> Swift.Result<Foundation.UUID, ViafouraSDK.VFLiveQuestionsCreateContentError>
+  @_Concurrency.MainActor func editContent(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID, content: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsEditContentError>
+  @_Concurrency.MainActor func deleteContent(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsDeleteContentError>
+  @_Concurrency.MainActor func pinContent(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsPinError>
+  @_Concurrency.MainActor func like(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsLikeError>
+  @_Concurrency.MainActor func unlike(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsUnlikeError>
+  @_Concurrency.MainActor func dislike(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsDislikeError>
+  @_Concurrency.MainActor func undislike(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsUndislikeError>
+  @_Concurrency.MainActor func flag(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID, reason: Swift.String) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsFlagError>
+  @_Concurrency.MainActor func clearFlags(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsClearFlagsError>
+  @_Concurrency.MainActor func enable(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsEnableError>
+  @_Concurrency.MainActor func disable(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsDisableError>
+  @_Concurrency.MainActor func spam(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsSpamError>
+  @_Concurrency.MainActor func unspam(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, contentUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsUnspamError>
+  @_Concurrency.MainActor func updateContainer(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, request: ViafouraSDK.LiveQuestionsUpdateContainerRequest) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsUpdateContainerError>
+  @_Concurrency.MainActor func updateContainerSettings(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, request: ViafouraSDK.LiveQuestionsUpdateContainerSettingsRequest) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsUpdateContainerSettingsError>
+  @_Concurrency.MainActor func deleteContainerSettings(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, keys: [Swift.String]) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsDeleteContainerSettingsError>
+  @_Concurrency.MainActor func addHost(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, userUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsAddHostError>
+  @_Concurrency.MainActor func removeHost(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, userUUID: Foundation.UUID) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsRemoveHostError>
+  @_Concurrency.MainActor func updateHost(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, userUUID: Foundation.UUID, displayName: Swift.String?, badgeText: Swift.String?, badgeColor: Swift.String?, avatar: ViafouraSDK.LiveQuestionsHostAvatarUpdate) async -> Swift.Result<Swift.Bool, ViafouraSDK.VFLiveQuestionsUpdateHostError>
+  @_Concurrency.MainActor func uploadHostAvatar(sectionUUID: Foundation.UUID, contentContainerUUID: Foundation.UUID, userUUID: Foundation.UUID, imageData: Foundation.Data, mimeType: Swift.String) async -> Swift.Result<ViafouraSDK.LiveQuestionsHostAvatar, ViafouraSDK.VFLiveQuestionsUploadHostAvatarError>
+}
 public enum VFLiveQuestionsContainerError : Foundation.LocalizedError {
   case unknown
   public static func == (a: ViafouraSDK.VFLiveQuestionsContainerError, b: ViafouraSDK.VFLiveQuestionsContainerError) -> Swift.Bool
@@ -3571,6 +3835,7 @@ extension ViafouraSDK.VFLiveQuestionsViewController : UIKit.UITextViewDelegate {
 @objc @_hasMissingDesignatedInitializers @_Concurrency.MainActor @preconcurrency final public class VFLiveQuestionsComposerViewController : ViafouraSDK.VFUIViewController, UIKit.UITextViewDelegate {
   @_Concurrency.MainActor @preconcurrency public static func new(newQuestionActionType: ViafouraSDK.VFNewQuestionActionType, containerId: Swift.String, articleMetadata: ViafouraSDK.VFArticleMetadata, loginDelegate: (any ViafouraSDK.VFLoginDelegate)?, settings: ViafouraSDK.VFSettings, sectionUUID: Foundation.UUID? = nil) -> ViafouraSDK.VFLiveQuestionsComposerViewController
   @_Concurrency.MainActor @preconcurrency final public func setActionCallbacks(callbacks: @escaping ViafouraSDK.VFActionsCallbacks)
+  @_Concurrency.MainActor @preconcurrency final public func setCustomUIDelegate(customUIDelegate: any ViafouraSDK.VFCustomUIDelegate)
   @_Concurrency.MainActor @preconcurrency final public func setTheme(theme: ViafouraSDK.VFTheme)
   @_Concurrency.MainActor @preconcurrency @objc override final public func viewWillAppear(_ animated: Swift.Bool)
   @_Concurrency.MainActor @preconcurrency @objc override final public func viewDidLoad()
@@ -3858,6 +4123,15 @@ extension ViafouraSDK.VFUnspamCommentError : Swift.Equatable {}
 extension ViafouraSDK.VFUnspamCommentError : Swift.Hashable {}
 extension ViafouraSDK.VFDeleteCommentError : Swift.Equatable {}
 extension ViafouraSDK.VFDeleteCommentError : Swift.Hashable {}
+extension ViafouraSDK.LiveQuestionsAction : Swift.Equatable {}
+extension ViafouraSDK.LiveQuestionsAction : Swift.Hashable {}
+extension ViafouraSDK.LiveQuestionsAction : Swift.RawRepresentable {}
+extension ViafouraSDK.LiveQuestionsState : Swift.Equatable {}
+extension ViafouraSDK.LiveQuestionsState : Swift.Hashable {}
+extension ViafouraSDK.LiveQuestionsState : Swift.RawRepresentable {}
+extension ViafouraSDK.LiveQuestionsContentType : Swift.Equatable {}
+extension ViafouraSDK.LiveQuestionsContentType : Swift.Hashable {}
+extension ViafouraSDK.LiveQuestionsContentType : Swift.RawRepresentable {}
 extension ViafouraSDK.VFLiveQuestionsContainerError : Swift.Equatable {}
 extension ViafouraSDK.VFLiveQuestionsContainerError : Swift.Hashable {}
 extension ViafouraSDK.VFLiveQuestionsCreateContainerError : Swift.Equatable {}
